@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: calppa
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -u servidor.py
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_CLAVE
+        sync: false
