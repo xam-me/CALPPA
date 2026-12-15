@@ -19,6 +19,9 @@ header h1{margin:0;font-size:26px}
 .promedio{text-align:right;margin-left:auto}
 .grande{font-size:38px;font-weight:700;color:#3a87c4;background:none;border:0;padding:0;line-height:1.2;touch-action:manipulation}
 .pista{font-size:11px;color:#777}
+#carrera{font:inherit;color:inherit;max-width:100%;padding:2px 4px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer}
+#carrera:disabled{opacity:1;border-color:transparent;appearance:none;color:inherit;cursor:default;text-align:right}
+.ajena{color:#b45309;font-weight:700}
 .ppas{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .ppas section{flex:1;min-width:230px;border-left:4px solid #3a87c4;padding:0 10px}
 .ppas p{margin:6px 0}
@@ -97,15 +100,24 @@ video{width:100%;max-height:50vh;background:#000}
 #d-espera{width:min(360px,90vw);text-align:center}
 .giro{width:38px;height:38px;border:4px solid #ddd;border-top-color:#2b7fb5;border-radius:50%;margin:auto;animation:g 1s linear infinite}
 @keyframes g{to{transform:rotate(360deg)}}
-@media (max-width:600px){
+.nooficial{font-size:11px;font-weight:600;color:#b45309;white-space:nowrap}
+.consejos{font-size:13px;padding-left:18px;margin:0 0 10px;line-height:1.5}
+td.nota.dudosa{box-shadow:inset 0 0 0 4px #ffd43b}
+/* Pantallas angostas: la hoja conserva la forma de la página de la universidad.
+   Se arrastra a los lados y se aleja con dos dedos para verla entera. */
+@media (max-width:899px){
   main{padding:12px}
-  .grande{font-size:32px}.promedio{text-align:left;margin-left:0}
-  th:nth-child(-n+2),td:nth-child(-n+2),th:nth-child(4),#filas td:nth-child(4){display:none}
-  th,td{padding:10px 8px}
-  .cn{width:72px}
-  .per{display:inline}
+  #principal{min-width:860px}
+  #lado,#principal header,#avisos,.buscador,.cargar,#principal .centro,.vacio,#faltan,.formula,footer{
+    max-width:calc(var(--visible,100vw) - 24px)}
+  /* las ventanas aparecen donde estás mirando y con letra de tamaño normal, aunque hayas arrastrado o alejado */
+  dialog{position:fixed;inset:0 auto auto 0;margin:0;transform-origin:0 0;
+    width:calc(var(--pantalla,100vw) - 24px);max-width:none;max-height:calc(var(--alto,100vh) - 80px);
+    transform:translate(calc(var(--vx,0px) + 12px * var(--k,1)),calc(var(--vy,0px) + 40px * var(--k,1))) scale(var(--k,1))}
+  #d-espera{width:calc(var(--pantalla,100vw) - 24px)}
   .cargar button{width:100%}
 }
 @media print{.acciones,.buscador,.cargar,.cq,details,footer,.centro,#avisos,.pista,#lado{display:none!important}
   main#app{display:block}
+  #principal{min-width:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
