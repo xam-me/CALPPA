@@ -227,16 +227,17 @@
   <details id="faltan"><summary>Materias que me faltan para terminar la carrera</summary><div id="faltan-lista"></div></details>
 
   <div class="formula">
-    <div class="ppas">
-      <section><p><b>PPA = ∑ crédito de la materia × nota / ∑ créditos</b></p><output id="v-PPA">—</output>
-        <p>* se toma en cuenta las materias con nota cero<br>* se toma en cuenta todas las materias inscritas sin importar si tuvo más de una carrera</p></section>
-      <section><p><b>PPAC = ∑ crédito de la materia × nota / ∑ créditos</b></p><output id="v-PPAC">—</output>
-        <p>* se toma en cuenta las materias con nota cero<br>* se toma en cuenta las materias de una carrera</p></section>
-      <section><p><b>PPASC = ∑ crédito de la materia × nota / ∑ créditos</b></p><output id="v-PPASC">—</output>
-        <p>* no se toma en cuenta las materias con nota cero</p></section>
+    <div class="regla">
+      <p><b>PPA = ∑ crédito de la materia x notas/ ∑ créditos</b><output id="v-PPA" hidden></output></p>
+      <p>* se toma en cuenta las materias con nota cero</p>
+      <p>* se toma en cuenta todas las materias inscritas sin importar si tuvo mas de una carrera</p>
+      <p><b>PPAC = ∑ crédito de la materia x notas/ ∑ créditos</b><output id="v-PPAC" hidden></output></p>
+      <p>* se toma en cuenta las materias con nota cero</p>
+      <p>* se toma en cuenta las materias de una carrera</p>
+      <p><b>PPASC = ∑ crédito de la materia x notas/ ∑ créditos</b><output id="v-PPASC" hidden></output></p>
+      <p>* no se toma en cuenta las materias con nota cero</p>
     </div>
-    <p>Las materias INS no cuentan hasta que les pongas una nota esperada.</p>
-    <p><b>AVISO:</b> sitio no oficial. Resultado referencial, no válido para trámites.</p>
+    <div class="regla"><p>AVISO:</p><p class="grande-aviso">Documento no válido para trámites.</p></div>
   </div>
   <footer>
     <button class="enlace ver-terminos">Términos y condiciones</button> ·
