@@ -9,6 +9,20 @@ const cargar = src => new Promise((ok, mal) => {
   document.head.append(s);
 });
 const SIGLA = /\b([A-Z]{3})[ ]?([0-9OIl]{3})\b/;
+// Foto borrosa: si la sigla salió mal, se busca la materia por el parecido de su nombre
+const sinTilde = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+const pares = t => { const r = new Map(); for (let i = 0; i < t.length - 1; i++) r.set(t.slice(i, i + 2), (r.get(t.slice(i, i + 2)) || 0) + 1); return r; };
+const parecido = (a, b) => { let c = 0; for (const [k, v] of a) c += Math.min(v, b.get(k) || 0); return 2 * c / Math.max(1, a.size + b.size); };
+let _noms;
+function porNombre(txt) {
+  const t = sinTilde(txt.split(/\s+[1-4]\s*-\s*20\d\d/)[0]);
+  if (t.length < 8) return null;
+  _noms ||= [...new Set(Object.values(CARRERAS).flatMap(c => [...c.porSigla.values()]).filter(m => !/^E/.test(m.sigla.slice(2, 3)) || true).map(m => m.sigla))]
+    .map(sg => ({ sg, p: pares(sinTilde(materia(sg).nombre)) }));
+  const q = pares(t); let mejor = null, v = 0;
+  for (const n of _noms) { const x = parecido(q, n.p); if (x > v) { v = x; mejor = n.sg; } }
+  return v >= 0.6 ? mejor : null;
+}
 const fixSigla = m => m[1] + m[2].replace(/O/g, '0').replace(/[Il]/g, '1');
 
 async function leerArchivos(archivos, avisar) {
@@ -171,7 +185,7 @@ async function aCanvas(archivo) {
   return c;
 }
 // Quita sombras y reflejos: compara cada punto con el brillo de su alrededor y deja texto negro sobre blanco.
-function limpiarFoto(c) {
+function limpiarFoto(c, nitido) {
   const chico = lienzo(Math.ceil(c.width / 28), Math.ceil(c.height / 28)), cg = chico.getContext('2d');
   cg.imageSmoothingQuality = 'high'; cg.drawImage(c, 0, 0, chico.width, chico.height);
   const fondo = lienzo(c.width, c.height), fg = fondo.getContext('2d');
@@ -179,8 +193,18 @@ function limpiarFoto(c) {
   const o = lienzo(c.width, c.height), og = o.getContext('2d');
   og.drawImage(c, 0, 0);
   const img = og.getImageData(0, 0, o.width, o.height), d = img.data, b = fg.getImageData(0, 0, o.width, o.height).data;
+  // foto borrosa: «máscara de enfoque» (a cada punto se le resta su versión difuminada para marcar los bordes de las letras)
+  let s = null;
+  if (nitido) {
+    const m = lienzo(Math.ceil(c.width / 5), Math.ceil(c.height / 5)), mg = m.getContext('2d');
+    mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, m.width, m.height);
+    const g2 = lienzo(c.width, c.height).getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(m, 0, 0, c.width, c.height);
+    s = g2.getImageData(0, 0, c.width, c.height).data;
+  }
   for (let i = 0; i < d.length; i += 4) {
-    const v = (d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1) / Math.max(40, b[i] * 0.3 + b[i + 1] * 0.6 + b[i + 2] * 0.1);
+    const fondo = Math.max(40, b[i] * 0.3 + b[i + 1] * 0.6 + b[i + 2] * 0.1);
+    let v = (d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1) / fondo;
+    if (s) v += 2.2 * (v - (s[i] * 0.3 + s[i + 1] * 0.6 + s[i + 2] * 0.1) / fondo);
     d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, (v - 0.55) * 700));
   }
   og.putImageData(img, 0, 0);
@@ -271,7 +295,12 @@ async function analizar(texto, c, w, avisar, modo) {
   const titulos = [];
   for (const l of ls) {
     const m = l.t.match(SIGLA);
-    if (m) titulos.push({ sigla: fixSigla(m), l, resto: l.t.slice(m.index + m[0].length) });
+    if (m && materia(fixSigla(m))) titulos.push({ sigla: fixSigla(m), l, resto: l.t.slice(m.index + m[0].length) });
+    else {
+      const k = l.t.search(/\s[-–—]\s/), sg = k > 0 && porNombre(l.t.slice(k + 2));
+      if (sg) titulos.push({ sigla: sg, l, resto: l.t.slice(k + 2), difusa: true });
+      else if (m) titulos.push({ sigla: fixSigla(m), l, resto: l.t.slice(m.index + m[0].length) });
+    }
   }
   const col = columnaNotas(c);
   const saltos = titulos.slice(1).map((t, i) => t.l.y - titulos[i].l.y).filter(v => v > 0).sort((a, b) => a - b);
@@ -310,7 +339,7 @@ async function analizar(texto, c, w, avisar, modo) {
     const fila = armar(t.sigla, nombre, nota, per);
     // fila cortada por el borde de la foto: la nota no es de fiar
     if (!fila.ins && yEn(col ? col.x : c.width * 0.8) + alto * 0.4 > c.height) insegura = true;
-    if (insegura) fila.dudosa = true;
+    if (insegura || t.difusa) fila.dudosa = true;
     // carrera de la fila; solo se acepta otra si se ve claramente distinta (no un dígito mal leído)
     const otra = palabras.filter(p => enFila(p)).map(p => p.t).join(' ').match(/\b(\d{3})\s*-\s*([0-9])\b/);
     const rara = otra && [...otra[1]].filter((d, k) => d !== '187'[k]).length > 1;
@@ -345,6 +374,7 @@ async function leerImagen(c, res, w, avisar) {
     const limpia = limpiarFoto(c);
     await probar(limpia, c, '3');
     if (!conocidas()) await probar(limpia, c, '6');
+    if (!conocidas()) { avisar('Foto borrosa: reforzando las letras…'); await probar(limpiarFoto(c, true), c, '3'); }
     for (const veces of [1, 3]) { // foto de costado
       if (conocidas()) break;
       avisar('Probando la foto girada…');
