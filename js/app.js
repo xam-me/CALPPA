@@ -77,9 +77,9 @@ function pintar() {
     return `<tr data-id="${f.id}"><td>${esc(f.nivel)}</td><td>${esc((f.carrera || mia).replace('-', ' - '))}</td>
       <td>${esc(f.sigla)}${f.sigla ? ' - ' : ''}${esc(f.nombre.toUpperCase())}
         <small>${f.cr > 0 ? esc(f.cr) + ' créditos' : '⚠ sin créditos: quítala y agrégala de nuevo'}${f.ins ? ' · inscrita' : ''}${f.dudosa ? ' · <b class="ajena">⚠ revisa la nota</b>' : ''}<span class="per">${f.periodo ? ' · ' + esc(f.periodo) : ''}</span></small></td>
-      <td>${esc(f.periodo)}</td>
+      <td>${f.agregada ? selectorPeriodo(f) : esc(f.periodo)}</td>
       <td class="nota ${clase}"><input type="number" min="0" max="100" inputmode="numeric" value="${f.nota ?? ''}" placeholder="${f.dudosa ? '?' : 'INS'}" aria-label="Nota de ${esc(f.nombre)}"></td>
-      <td class="cq"><button class="quitar" title="Quitar materia" aria-label="Quitar ${esc(f.nombre)}">✕</button></td></tr>`;
+      <td class="cq"><span class="grip" title="Arrastra para mover" aria-label="Mover ${esc(f.nombre)}">⠿</span><button class="quitar" title="Quitar materia" aria-label="Quitar ${esc(f.nombre)}">✕</button></td></tr>`;
   }).join('');
   $('vacio').hidden = filas.length > 0;
   $('deshacer').disabled = !pasos.length;
@@ -110,8 +110,96 @@ function pintarFaltan() {
   $('faltan-lista').innerHTML = h;
 }
 
+// ---------- Semestres: elegir el semestre de una materia y moverla ----------
+const clave = p => { const m = /^(\d)-(\d{4})$/.exec(p || ''); return m ? +m[2] * 10 + +m[1] : 0; };
+const esVerano = p => /^3-/.test(p || '');
+const enSemestre = (filas, p) => filas.filter(f => f.periodo === p).length;
+const tope = p => /^[12]-/.test(p || '') ? 8 : 2; // 1-AAAA y 2-AAAA: 8 materias; 3, 4 y 5: 2
+const lleno = (filas, p) => !!clave(p) && enSemestre(filas, p) >= tope(p);
+const siguiente = p => { const [s, y] = p.split('-').map(Number); return s < 5 ? `${s + 1}-${y}` : `1-${y + 1}`; };
+// Último semestre cursado que aún tiene lugar (si está lleno, pasa al siguiente).
+function semestreLibre() {
+  const usados = estado.filas.map(f => f.periodo).filter(clave).sort((a, b) => clave(a) - clave(b));
+  const hoy = new Date(), m = hoy.getMonth() + 1; // ene-feb verano del año anterior; hasta jun 1.º; hasta dic 2.º
+  let p = usados.at(-1) || (clave(ingreso) ? ingreso : `${m < 7 ? 1 : 2}-${hoy.getFullYear()}`);
+  while (lleno(estado.filas, p)) p = siguiente(p);
+  return p;
+}
+// Semestres desde que ingresó hasta el actual (1 = primer semestre, 2 = segundo, 3 = verano).
+function semestresPosibles() {
+  const usados = estado.filas.map(f => f.periodo).filter(clave);
+  const desde = clave(ingreso) || Math.min(...usados.map(clave), clave('1-' + (new Date().getFullYear() - 1)));
+  const hasta = Math.max(...usados.map(clave), new Date().getFullYear() * 10 + 3);
+  const lista = [];
+  for (let y = Math.floor(desde / 10); y <= Math.floor(hasta / 10); y++)
+    for (const s of [1, 2, 3]) if (y * 10 + s >= desde && y * 10 + s <= hasta) lista.push(`${s}-${y}`);
+  return lista;
+}
+function selectorPeriodo(f) {
+  const ops = semestresPosibles(); if (f.periodo && !ops.includes(f.periodo)) ops.push(f.periodo);
+  return `<select class="sel-per" aria-label="Semestre de ${esc(f.nombre)}">${f.periodo ? '' : '<option value="">Semestre…</option>'}${ops.map(p =>
+    `<option value="${p}"${p === f.periodo ? ' selected' : ''}>${p}${esVerano(p) ? ' (verano)' : ''}</option>`).join('')}</select>`;
+}
+// Mueve la materia a la posición «idx» (contada sin ella) y le pone el semestre que corresponde a ese lugar.
+function moverA(id, idx, periodo) {
+  cambiar(() => {
+    const f = estado.filas.find(x => x.id === id), resto = estado.filas.filter(x => x.id !== id);
+    f.periodo = periodo; resto.splice(idx, 0, f); estado.filas = resto;
+  });
+  document.querySelector(`#filas tr[data-id="${id}"]`)?.scrollIntoView({ block: 'center' });
+}
+function cambiarPeriodo(id, p) {
+  const resto = estado.filas.filter(x => x.id !== id);
+  if (lleno(resto, p)) { alert(`En ${p} solo puede haber ${tope(p)} materias, y ya hay ${tope(p)}.`); return pintar(); }
+  let ultimo = -1; // al final de las materias de ese semestre; si no hay, después de las de semestres anteriores
+  resto.forEach((x, i) => { if (x.periodo === p) ultimo = i; });
+  if (ultimo < 0) resto.forEach((x, i) => { if (clave(x.periodo) && clave(x.periodo) < clave(p)) ultimo = i; });
+  moverA(id, ultimo + 1, p);
+}
+// Soltar entre dos materias: toma el semestre de la de arriba. Si arriba es verano y ya está completo, el de abajo.
+function periodoEnLugar(resto, idx, actual) {
+  const arriba = resto[idx - 1], abajo = resto[idx];
+  let p = (arriba || abajo || { periodo: actual }).periodo;
+  if (arriba && lleno(resto, p)) p = abajo && abajo.periodo !== p ? abajo.periodo : null;
+  if (p && lleno(resto, p)) p = null;
+  return p;
+}
+// Arrastre con el dedo (o el mouse) desde el asa ⠿
+let arrastre = null;
+$('filas').addEventListener('pointerdown', e => {
+  const asa = e.target.closest('.grip'); if (!asa) return;
+  const tr = asa.closest('tr'); asa.setPointerCapture(e.pointerId);
+  arrastre = { id: +tr.dataset.id, tr, idx: null, asa };
+  tr.classList.add('arrastrando'); e.preventDefault();
+});
+$('filas').addEventListener('pointermove', e => {
+  if (!arrastre) return;
+  const filas = [...$('filas').children].filter(t => t !== arrastre.tr);
+  let idx = filas.findIndex(t => { const r = t.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  if (idx < 0) idx = filas.length;
+  arrastre.idx = idx;
+  filas.forEach(t => t.classList.remove('dest-arriba', 'dest-abajo'));
+  (filas[idx] || filas[idx - 1])?.classList.add(filas[idx] ? 'dest-arriba' : 'dest-abajo');
+  const alto = window.visualViewport?.height || innerHeight; // acerca el borde para seguir bajando o subiendo
+  if (e.clientY > alto - 70) scrollBy(0, 14); else if (e.clientY < 70) scrollBy(0, -14);
+});
+function soltar(e) {
+  if (!arrastre) return;
+  const { id, tr, idx } = arrastre; arrastre = null;
+  tr.classList.remove('arrastrando'); $('filas').querySelectorAll('.dest-arriba,.dest-abajo').forEach(t => t.classList.remove('dest-arriba', 'dest-abajo'));
+  if (idx === null || e.type === 'pointercancel') return;
+  const resto = estado.filas.filter(x => x.id !== id), f = estado.filas.find(x => x.id === id);
+  if (estado.filas.indexOf(f) === idx) return; // quedó en el mismo lugar
+  const p = periodoEnLugar(resto, idx, f.periodo);
+  if (!p) return alert('Ese semestre ya está completo. Suéltala en otro lugar.');
+  moverA(id, idx, p);
+}
+$('filas').addEventListener('pointerup', soltar); $('filas').addEventListener('pointercancel', soltar);
+
 // ---------- Cambios ----------
 $('filas').addEventListener('change', e => {
+  if (e.target.matches('.sel-per')) return cambiarPeriodo(+e.target.closest('tr').dataset.id, e.target.value);
+  if (!e.target.matches('input')) return;
   const id = +e.target.closest('tr').dataset.id, v = e.target.value.trim();
   if (e.target.validity.badInput || (v !== '' && !(+v >= 0 && +v <= 100))) { alert('La nota debe ser un número de 0 a 100.'); return pintar(); }
   cambiar(() => {
@@ -216,14 +304,14 @@ $('d-otra').addEventListener('close', () => {
   ajena = null;
 });
 function poner(materias) { // todas juntas: un solo «Deshacer» las quita
-  const periodo = estado.filas.at(-1)?.periodo || '', desde = estado.filas.length, mia = carreraDe(estado);
+  const desde = estado.filas.length, mia = carreraDe(estado);
   cambiar(() => {
     estado.carrera = mia;
-    materias.forEach(({ sigla, nombre, cr, nota, carrera = mia }) => estado.filas.push({ ...nueva({ sigla, nombre, cr, periodo, carrera,
+    materias.forEach(({ sigla, nombre, cr, nota, carrera = mia }) => estado.filas.push({ ...nueva({ sigla, nombre, cr, periodo: semestreLibre(), carrera,
       nivel: nivelDe(sigla, carrera), nota, ins: nota === null }), agregada: true }));
   });
   if (electivasRepetidas(estado.filas, mia).some(e => materias.some(m => e.siglas.includes(m.sigla)))) $('avisos').scrollIntoView({ block: 'center' });
-  else $('filas').children[desde].querySelector('input').focus(); // lleva a la primera materia nueva para poner la nota
+  else $('filas').children[desde].querySelector('input').focus(); // (el semestre se elige en la lista) // lleva a la primera materia nueva para poner la nota
 }
 // Al armar a mano se puede elegir la carrera; las materias que también son de ella pasan a sus créditos y nivel.
 $('carrera').addEventListener('change', e => cambiar(() => {
