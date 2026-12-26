@@ -59,7 +59,7 @@ th,td{padding:12px 10px;text-align:left;background:#eee;border-bottom:1px solid 
 th{font-weight:600}
 td small{display:block;color:#666;font-size:11px}
 .per{display:none}
-.cn{width:90px;text-align:right}.cq{width:44px;background:#fff!important;padding:4px}
+.cn{width:90px;text-align:right}.cq{width:88px;white-space:nowrap;background:#fff!important;padding:4px}
 td.nota{padding:0;background:#ddd}
 td.nota input{width:100%;height:48px;border:0;border-radius:0;background:transparent;color:inherit;text-align:right;padding-right:10px;font-size:15px}
 td.nota.aprobada{background:#28a745;color:#fff}
@@ -121,3 +121,16 @@ td.nota.dudosa{box-shadow:inset 0 0 0 4px #ffd43b}
   main#app{display:block}
   #principal{min-width:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* semestre elegible y arrastre */
+.sel-per{font:inherit;font-size:13px;padding:4px 2px;max-width:100%;border:1px solid #bbb;border-radius:4px;background:#fff}
+.grip{display:inline-block;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:10px 8px;color:#888;font-size:20px;line-height:1;vertical-align:middle}
+tr.arrastrando{opacity:.55;background:#dcecf8}
+tr.dest-arriba td{box-shadow:inset 0 4px 0 #2b7fb5}
+tr.dest-abajo td{box-shadow:inset 0 -4px 0 #2b7fb5}
+@media print{.grip,td.cq{display:none}.sel-per{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;color:inherit}}
+
+/* reglas de cálculo: texto corrido con barra azul, como en la página de la universidad */
+.formula{border-top:0;color:#212529;font-size:15px}
+.regla{border-left:6px solid #3a87c8;padding:4px 0 4px 12px;margin:8px 0}
+.regla p{margin:6px 0}.grande-aviso{font-size:17px}
